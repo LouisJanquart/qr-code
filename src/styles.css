@@ -1,11 +1,11 @@
 /* Root theme variables */
 :root {
   --cell-size: 2rem;
-  --bg: #111;
-  --fg: #f5f5f5;
-  --accent: hsl(0 80% 55%);
-  --accent-dim: hsl(0 40% 35%);
-  --shadow-color: 0 0 0;
+  --bg: #f7f7f3; /* off-white doux */
+  --bg-alt: #ecece7; /* légère variation */
+  --fg: #222;
+  --cell-bg: var(--bg);
+  --shadow-rgb: 0 0 0;
   --font-stack: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
 }
 
@@ -21,7 +21,7 @@ body {
 body {
   margin: 0;
   font-family: var(--font-stack);
-  background: radial-gradient(circle at 50% 50%, #1e1e1e 0%, #0d0d0d 70%);
+  background: linear-gradient(135deg, var(--bg) 0%, var(--bg-alt) 100%);
   color: var(--fg);
   display: flex;
   align-items: center;
@@ -57,21 +57,24 @@ main {
 }
 
 #gyro-btn {
-  border: 1px solid var(--accent-dim);
-  background: var(--accent);
-  color: #fff;
-  padding: 0.5rem 1rem;
+  border: 1px solid rgba(0,0,0,0.15);
+  background: #fff;
+  color: #222;
+  padding: 0.55rem 1.1rem;
   font-size: 0.9rem;
   border-radius: 0.4rem;
   cursor: pointer;
-  transition: background 0.2s;
+  box-shadow: 0 2px 4px -1px rgba(0,0,0,0.15), 0 6px 12px -4px rgba(0,0,0,0.12);
+  transition: background 0.2s, box-shadow 0.3s;
+  backdrop-filter: blur(4px);
 }
 #gyro-btn:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: not-allowed;
 }
 #gyro-btn:not(:disabled):hover {
-  background: hsl(0 80% 48%);
+  background: #fdfdfb;
+  box-shadow: 0 3px 6px -1px rgba(0,0,0,0.18), 0 10px 18px -6px rgba(0,0,0,0.14);
 }
 
 #debug {
@@ -87,6 +90,8 @@ main {
   grid-auto-rows: var(--cell-size);
   will-change: transform;
   touch-action: none;
+  perspective: 900px;
+  transform-style: preserve-3d;
 }
 
 .cell {
@@ -110,20 +115,21 @@ main {
 
 /* Responsive scaling */
 @media (max-width: 480px) {
-  :root {
-    --cell-size: 1.7rem;
-  }
-}
-
-@media (min-width: 900px) {
-  :root {
-    --cell-size: 2.2rem;
-  }
-}
-
-/* Reduced motion respect */
-@media (prefers-reduced-motion: reduce) {
   .cell {
-    transition: none;
+    width: var(--cell-size);
+    height: var(--cell-size);
+    background: var(--cell-bg);
+    position: relative;
+    transition: transform 0.09s linear, box-shadow 0.12s ease, filter 0.3s;
+    box-shadow: none; /* pas d'ombre quand au sol */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.55rem;
+    font-weight: 500;
+    user-select: none;
+    will-change: transform, box-shadow;
   }
-}
+  .cell[data-intensity="0"] {
+    filter: brightness(0.98);
+  }

@@ -15,6 +15,8 @@ const CONFIG = {
   orientationSmoothing: 0.08, // facteur de lissage (0..1)
   autoStart: false, // activer direct orientation si possible
   showIndex: false, // afficher indices dans les cellules (debug)
+  maxLift: 160, // hauteur max translateZ (px) pour l'effet de soulèvement
+  pause: 800, // délai (ms) de repos entre deux respirations (après expiration)
 };
 
 // State
@@ -208,9 +210,13 @@ if (!("DeviceOrientationEvent" in window)) {
 }
 
 // Outil de respiration (inspiration + expiration)
-function breathWave(phase) {
-  // phase entre 0 et 1 -> sin(π * phase) = 0 → 1 → 0
-  return Math.max(0, Math.sin(Math.PI * phase));
+// Fonction de respiration avec pause :
+// Cycle : inspiration + expiration (CONFIG.period) puis repos (CONFIG.pause)
+// totalCycle = period + pause. Durant la pause on renvoie 0.
+function breathWave(activeTime) {
+  // activeTime: temps écoulé dans le segment actif (0..CONFIG.period)
+  const phase = activeTime / CONFIG.period; // 0..1
+  return Math.max(0, Math.sin(Math.PI * phase)); // 0 → 1 → 0
 }
 
 // Animation principale
@@ -220,8 +226,8 @@ function animate(now) {
   // Lissage tiltX -> approche exponentielle
   tiltX += (targetTiltX - tiltX) * CONFIG.orientationSmoothing;
 
-  // phase globale sur [0,1]
-  const globalPhase = (now % CONFIG.period) / CONFIG.period;
+  // Durée totale incluant la pause
+  const totalCycle = CONFIG.period + CONFIG.pause;
 
   cells.forEach((cellObj) => {
     const { el, xNorm } = cellObj;
@@ -231,22 +237,42 @@ function animate(now) {
 
     // décalage temporel selon la distance
     const delay = (dist / maxDist) * CONFIG.waveTravelTime;
-    const localTime = (now - delay + CONFIG.period) % CONFIG.period;
-    const localPhase = localTime / CONFIG.period;
-    const breath = breathWave(localPhase); // 0..1
+    // Temps local avec pause (on applique décalage puis modulo sur totalCycle)
+    const localTimeWithPause = (now - delay + totalCycle) % totalCycle; // 0..totalCycle
+    const inActiveSegment = localTimeWithPause <= CONFIG.period; // respiration ou pause ?
+    const activeTime = inActiveSegment ? localTimeWithPause : CONFIG.period; // clamp
+    const breath = inActiveSegment ? breathWave(activeTime) : 0; // pendant pause -> 0
 
     const tiltStrength = Math.abs(tiltX);
     const sideFactor = 1 - dist / maxDist; // 1 proche origine -> 0 loin
     const amplitude = 0.2 + 0.8 * tiltStrength * Math.max(0, sideFactor);
 
-    const scale = 1 + breath * amplitude;
-    const shadow = breath * amplitude * 1.5;
+    // Hauteur de soulèvement (translateZ) plutôt que simple scale
+    const lift = breath * amplitude * CONFIG.maxLift; // px
+    // Légère amplification perceptive via scale (optionnel, très subtil)
+    const perceptiveScale = 1 + (lift / CONFIG.maxLift) * 0.07;
+    // Multi-layer shadow réaliste en fonction de la hauteur
+    const s1y = Math.round(lift * 0.08);
+    const s1b = Math.round(lift * 0.18);
+    const s2y = Math.round(lift * 0.25);
+    const s2b = Math.round(lift * 0.5);
+    const alphaBase = 0.22;
+    const alphaFar = 0.15;
+    const shadowCss =
+      lift > 2
+        ? `0 ${s1y}px ${s1b}px -${Math.round(
+            lift * 0.05
+          )}px rgba(0,0,0,${alphaBase}),
+           0 ${s2y}px ${s2b}px -${Math.round(
+            lift * 0.18
+          )}px rgba(0,0,0,${alphaFar})`
+        : "none";
 
-    el.style.transform = `scale(${scale})`;
-    el.style.boxShadow =
-      shadow > 0 ? `0 0 ${shadow}rem rgba(0,0,0,0.9)` : "none";
-    // debug intensity if needed
-    el.dataset.intensity = Math.round(breath * amplitude * 100) > 0 ? "1" : "0";
+    // Appliquer transform 3D; perspective sur parent gère effet de taille
+    el.style.transform = `translateZ(${lift}px) scale(${perceptiveScale})`;
+    el.style.boxShadow = shadowCss;
+    el.style.zIndex = String(Math.round(lift));
+    el.dataset.intensity = lift > 4 ? "1" : "0";
   });
 
   debugEl.textContent = `tiltX: ${tiltX.toFixed(2)}`;
