@@ -1,0 +1,129 @@
+/* Root theme variables */
+:root {
+  --cell-size: 2rem;
+  --bg: #111;
+  --fg: #f5f5f5;
+  --accent: hsl(0 80% 55%);
+  --accent-dim: hsl(0 40% 35%);
+  --shadow-color: 0 0 0;
+  --font-stack: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-stack);
+  background: radial-gradient(circle at 50% 50%, #1e1e1e 0%, #0d0d0d 70%);
+  color: var(--fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem 3rem;
+}
+
+main {
+  width: min(100%, 52rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.app-title {
+  margin: 0;
+  font-size: clamp(1.4rem, 3vw, 2rem);
+  font-weight: 600;
+}
+.app-desc {
+  margin: 0 0 0.25rem;
+  font-size: 0.9rem;
+  opacity: 0.8;
+  text-align: center;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+#gyro-btn {
+  border: 1px solid var(--accent-dim);
+  background: var(--accent);
+  color: #fff;
+  padding: 0.5rem 1rem;
+  font-size: 0.9rem;
+  border-radius: 0.4rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+#gyro-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+#gyro-btn:not(:disabled):hover {
+  background: hsl(0 80% 48%);
+}
+
+#debug {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.grid {
+  --cols: 10;
+  --rows: 10;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), var(--cell-size));
+  grid-auto-rows: var(--cell-size);
+  will-change: transform;
+  touch-action: none;
+}
+
+.cell {
+  width: var(--cell-size);
+  height: var(--cell-size);
+  background: var(--accent);
+  position: relative;
+  transition: transform 0.05s linear, box-shadow 0.05s linear, background 0.3s;
+  box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.55rem;
+  font-weight: 500;
+  user-select: none;
+}
+
+.cell[data-intensity="0"] {
+  background: var(--accent-dim);
+}
+
+/* Responsive scaling */
+@media (max-width: 480px) {
+  :root {
+    --cell-size: 1.7rem;
+  }
+}
+
+@media (min-width: 900px) {
+  :root {
+    --cell-size: 2.2rem;
+  }
+}
+
+/* Reduced motion respect */
+@media (prefers-reduced-motion: reduce) {
+  .cell {
+    transition: none;
+  }
+}

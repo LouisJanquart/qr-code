@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Gyro Breathing Grid</title>
+    <link rel="stylesheet" href="src/styles.css" />
+  </head>
+  <body>
+    <main>
+      <h1 class="app-title">Gyro Breathing Grid</h1>
+      <p class="app-desc">
+        Incline ton smartphone pour déplacer l'origine de l'onde. Sur desktop,
+        bouge la souris.
+      </p>
+      <div class="controls">
+        <button id="gyro-btn" type="button">Activer le gyroscope</button>
+        <div id="debug" aria-live="polite">tiltX: 0</div>
+      </div>
+      <div id="grid" class="grid" role="grid" aria-label="Grille animée"></div>
+    </main>
+    <script src="src/main.js" type="module"></script>
+  </body>
+</html>
