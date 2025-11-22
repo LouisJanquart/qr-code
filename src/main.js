@@ -22,6 +22,8 @@ const CONFIG = {
 // State
 let tiltX = 0; // -1 (gauche) -> +1 (droite) lissé
 let targetTiltX = 0; // valeur brute avant lissage
+let tiltY = 0; // -1 (haut) -> +1 (bas) lissé
+let targetTiltY = 0; // valeur brute avant lissage
 let running = true; // animation active
 let orientationDataReceived = false; // flag: avons-nous reçu des données ?
 let motionDataReceived = false; // avons-nous reçu des données DeviceMotion ?
@@ -51,10 +53,11 @@ function createCells() {
       cell.dataset.row = r;
       // position normalisée -1 -> +1
       const xNorm = (c / (CONFIG.cols - 1)) * 2 - 1;
+      const yNorm = (r / (CONFIG.rows - 1)) * 2 - 1; // vertical normalisé
       if (CONFIG.showIndex) {
         cell.textContent = `${c},${r}`;
       }
-      cells.push({ el: cell, col: c, row: r, xNorm });
+      cells.push({ el: cell, col: c, row: r, xNorm, yNorm });
       frag.appendChild(cell);
     }
   }
@@ -64,11 +67,16 @@ createCells();
 
 // Permission + orientation handling
 function handleOrientation(evt) {
-  if (evt.gamma == null) return;
-  orientationDataReceived = true;
-  // gamma ~ [-90, 90] -> normaliser dans [-1, 1]
-  const normalized = evt.gamma / 45; // plus sensible
-  targetTiltX = Math.max(-1, Math.min(1, normalized));
+  // gamma = gauche/droite ; beta = avant/arrière
+  if (evt.gamma != null) {
+    orientationDataReceived = true;
+    const normX = evt.gamma / 45;
+    targetTiltX = Math.max(-1, Math.min(1, normX));
+  }
+  if (evt.beta != null) {
+    const normY = evt.beta / 45; // penché en avant -> +
+    targetTiltY = Math.max(-1, Math.min(1, normY));
+  }
 }
 
 function handleMotion(evt) {
@@ -206,6 +214,8 @@ if (!("DeviceOrientationEvent" in window)) {
   window.addEventListener("mousemove", (e) => {
     const xRatio = e.clientX / window.innerWidth; // 0..1
     targetTiltX = xRatio * 2 - 1; // -1..1
+    const yRatio = e.clientY / window.innerHeight; // 0..1
+    targetTiltY = yRatio * 2 - 1; // -1..1 (haut -> -1, bas -> +1)
   });
 }
 
@@ -225,15 +235,19 @@ function animate(now) {
 
   // Lissage tiltX -> approche exponentielle
   tiltX += (targetTiltX - tiltX) * CONFIG.orientationSmoothing;
+  tiltY += (targetTiltY - tiltY) * CONFIG.orientationSmoothing;
 
   // Durée totale incluant la pause
   const totalCycle = CONFIG.period + CONFIG.pause;
 
   cells.forEach((cellObj) => {
-    const { el, xNorm } = cellObj;
-    const origin = tiltX; // déplacement de l'origine selon inclinaison
-    const dist = Math.abs(xNorm - origin); // distance dans repère normalisé
-    const maxDist = 2; // amplitude totale possible [-1..+1] => range 2
+    const { el, xNorm, yNorm } = cellObj;
+    const originX = tiltX;
+    const originY = tiltY;
+    const dx = xNorm - originX;
+    const dy = yNorm - originY;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const maxDist = Math.sqrt(2 * 2 + 2 * 2); // diagonale du carré normé
 
     // décalage temporel selon la distance
     const delay = (dist / maxDist) * CONFIG.waveTravelTime;
@@ -243,9 +257,9 @@ function animate(now) {
     const activeTime = inActiveSegment ? localTimeWithPause : CONFIG.period; // clamp
     const breath = inActiveSegment ? breathWave(activeTime) : 0; // pendant pause -> 0
 
-    const tiltStrength = Math.abs(tiltX);
-    const sideFactor = 1 - dist / maxDist; // 1 proche origine -> 0 loin
-    const amplitude = 0.2 + 0.8 * tiltStrength * Math.max(0, sideFactor);
+    const tiltStrength = Math.min(1, Math.sqrt(tiltX * tiltX + tiltY * tiltY));
+    const proximityFactor = 1 - dist / maxDist;
+    const amplitude = 0.18 + 0.82 * tiltStrength * Math.max(0, proximityFactor);
 
     // Hauteur de soulèvement (translateZ) plutôt que simple scale
     const lift = breath * amplitude * CONFIG.maxLift; // px
@@ -275,7 +289,9 @@ function animate(now) {
     el.dataset.intensity = lift > 4 ? "1" : "0";
   });
 
-  debugEl.textContent = `tiltX: ${tiltX.toFixed(2)}`;
+  debugEl.textContent = `tiltX: ${tiltX.toFixed(2)} | tiltY: ${tiltY.toFixed(
+    2
+  )}`;
   requestAnimationFrame(animate);
 }
 requestAnimationFrame(animate);
